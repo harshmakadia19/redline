@@ -9,6 +9,7 @@ description = "AI-assisted SEC 10-K redlining and compliance analysis"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "edgartools>=6.5.0",
     "google-genai>=1.0",
     "pydantic>=2.0",
     "python-dotenv>=1.0",

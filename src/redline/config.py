@@ -40,6 +40,7 @@ DIFF_TOPIC_KEYWORDS = (
 class Settings:
     gemini_api_key: str | None
     gemini_model: str | None
+    sec_identity_email: str | None
     sec_user_agent: str | None
     data_dir: Path
     db_path: Path
@@ -56,6 +57,7 @@ class Settings:
         return cls(
             gemini_api_key=optional_value("GEMINI_API_KEY"),
             gemini_model=optional_value("GEMINI_MODEL"),
+            sec_identity_email=optional_value("SEC_IDENTITY_EMAIL"),
             sec_user_agent=optional_value("SEC_USER_AGENT"),
             data_dir=Path(
                 environ.get("REDLINE_DATA_DIR", "").strip() or ".redline/data"

@@ -40,12 +40,14 @@ Set these values in `.env`:
 | --- | --- |
 | `GEMINI_API_KEY` | API key used by the Gemini agents |
 | `GEMINI_MODEL` | Gemini model name available to your account |
+| `SEC_IDENTITY_EMAIL` | Valid contact email used by edgartools for SEC requests |
 | `SEC_USER_AGENT` | Application name and a valid contact, for example `Redline Class Project (contact: you@example.edu)` |
 | `REDLINE_DATA_DIR` | Configured local data directory (default: `.redline/data`) |
 | `REDLINE_DB_PATH` | SQLite audit database path (default: `.redline/audit.sqlite3`) |
 
 Never commit `.env` or put API credentials in source code. `.env` and the
 default `.redline/` data directory are ignored by Git.
+The configured data directory must remain inside this repository.
 
 ## Run the CLI
 
@@ -54,6 +56,26 @@ Analyze the latest recent 10-K for a CIK:
 ```bash
 python -m redline.interfaces.cli 0000320193
 ```
+
+Compare the two latest 10-K filings for a ticker. The first run fetches and
+caches Items 1A, 7, 1C, and 7A; Items 1A and 7 are compared by default:
+
+```bash
+python -m redline.interfaces.cli diff AAPL
+python -m redline.interfaces.cli diff AAPL --section 1A --section 7A
+```
+
+After a filing pair is cached, `--raw` reads only local files and makes no SEC
+or Gemini requests:
+
+```bash
+python -m redline.interfaces.cli diff AAPL --raw --top 10
+```
+
+This milestone reports deterministic text changes only; Gemini explanations
+and auditor review will be added in a later implementation batch. SEC retrieval
+requires a real `SEC_IDENTITY_EMAIL`; the example value in `.env` is a
+placeholder.
 
 Write the full memo and final audit result as JSON and set the audit/revision
 limit explicitly:
@@ -71,7 +93,8 @@ and Gemini requests require network access; Gemini usage may incur charges.
 ## What it includes
 
 - Pydantic schemas for filings, quantitative reports, and analysis memos.
-- SEC submissions lookup and basic HTML extraction of 10-K `Item` sections.
+- SEC submissions lookup, edgartools 10-K retrieval, and local filing cache.
+- Deterministic 10-K Item 1A/7 redlining with optional Items 1C/7A.
 - Yahoo Finance history retrieval and deterministic revenue-growth, net-margin,
   current-ratio, and debt-to-equity calculations.
 - Gemini filing, quant, analyst, and auditor agents using structured outputs.

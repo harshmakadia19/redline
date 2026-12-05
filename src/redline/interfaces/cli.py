@@ -4,11 +4,21 @@ import argparse
 import json
 from collections.abc import Sequence
 from pathlib import Path
+import re
+import sys
 
 from ..config import Settings
 from ..core.session import AnalysisSession
 from ..core.orchestrator import RedlineOrchestrator
+from ..data.edgar_provider import EdgarToolsFilingProvider
+from ..data.filing_cache import FilingCache, normalize_ticker
 from ..data.sec_edgar import SecEdgarClient
+from ..data.text_diff import (
+    DEFAULT_DIFF_SECTIONS,
+    SUPPORTED_DIFF_SECTIONS,
+    diff_filings,
+)
+from ..schemas.filing import RiskDiff
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -27,6 +37,32 @@ def _build_parser() -> argparse.ArgumentParser:
         "--output",
         type=Path,
         help="Optional path for the full JSON memo and audit result",
+    )
+    return parser
+
+
+def _build_diff_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="redline diff",
+        description="Compare two SEC 10-K filings deterministically.",
+    )
+    parser.add_argument("ticker", help="Company ticker symbol")
+    parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="Read cached filings only; do not make SEC or Gemini requests",
+    )
+    parser.add_argument(
+        "--section",
+        action="append",
+        choices=(*SUPPORTED_DIFF_SECTIONS, "all"),
+        help="Section to compare; repeat to select multiple sections (default: 1A and 7)",
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=10,
+        help="Maximum ranked changes to show per section (default: 10)",
     )
     return parser
 
@@ -59,7 +95,124 @@ def _print_summary(session: AnalysisSession) -> None:
             print(f"- [{issue.severity}] {issue.issue}")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _selected_diff_sections(
+    requested: Sequence[str] | None,
+    parser: argparse.ArgumentParser,
+) -> tuple[str, ...]:
+    if not requested:
+        return DEFAULT_DIFF_SECTIONS
+    if "all" in requested:
+        if len(requested) != 1:
+            parser.error("'all' cannot be combined with individual sections")
+        return SUPPORTED_DIFF_SECTIONS
+    return tuple(requested)
+
+
+def _print_diff(result: RiskDiff, *, top: int, raw: bool) -> None:
+    print(
+        f"Company: {result.company_name} (CIK {result.cik})\n"
+        f"10-K comparison: {result.prior_filing_date} "
+        f"({result.prior_accession_number}) to {result.current_filing_date} "
+        f"({result.current_accession_number})"
+    )
+    print(f"Prior filing: {result.prior_filing_url}")
+    print(f"Current filing: {result.current_filing_url}")
+    print(
+        "Mode: cached deterministic diff"
+        if raw
+        else "Mode: SEC-fetched deterministic diff; AI explanations are not enabled yet"
+    )
+
+    for section in result.sections:
+        counts = {
+            change_type: sum(
+                change.change_type == change_type for change in section.changes
+            )
+            for change_type in ("added", "removed", "modified", "moved")
+        }
+        print(
+            f"\nItem {section.section_id} - {section.title}: "
+            f"+{counts['added']} added, -{counts['removed']} removed, "
+            f"~{counts['modified']} modified, {counts['moved']} moved, "
+            f"{section.unchanged_count} unchanged"
+        )
+        if section.warning:
+            print(f"Warning: {section.warning}")
+        if section.prior_confidence is not None or section.current_confidence is not None:
+            print(
+                "Section confidence: "
+                f"prior={section.prior_confidence}, "
+                f"current={section.current_confidence}"
+            )
+        for warning in section.warnings:
+            print(f"Warning: {warning}")
+
+        for index, change in enumerate(section.changes[:top], start=1):
+            source_text = change.current_text or change.prior_text
+            headline = (
+                change.current_heading
+                or change.prior_heading
+                or re.sub(r"\s+", " ", source_text).strip()
+            )
+            print(
+                f"{index:>2}. {change.change_type.upper():<8} "
+                f"{change.materiality_score:>3}/100  {headline[:120]}"
+            )
+            if raw:
+                if change.prior_text:
+                    print(f"    prior:   {change.prior_text}")
+                if change.current_text:
+                    print(f"    current: {change.current_text}")
+
+
+def _run_diff(argv: Sequence[str]) -> int:
+    parser = _build_diff_parser()
+    args = parser.parse_args(argv)
+    if args.top < 1:
+        parser.error("--top must be at least one")
+    sections = _selected_diff_sections(args.section, parser)
+    try:
+        ticker = normalize_ticker(args.ticker)
+    except ValueError as exc:
+        parser.error(str(exc))
+    settings = Settings.from_env()
+    try:
+        cache = FilingCache(settings.data_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    if args.raw:
+        try:
+            prior, current = cache.load_latest_pair(ticker)
+        except (LookupError, ValueError) as exc:
+            parser.error(str(exc))
+    else:
+        identity_email = settings.sec_identity_email
+        if (
+            not identity_email
+            or "your-email" in identity_email.lower()
+        ):
+            parser.error(
+                "Set SEC_IDENTITY_EMAIL to your contact email before fetching SEC data"
+            )
+        try:
+            provider = EdgarToolsFilingProvider(identity_email, settings.data_dir)
+            prior, current = provider.latest_two_10ks(
+                ticker,
+                section_ids=SUPPORTED_DIFF_SECTIONS,
+            )
+            cache.store_latest_pair(ticker, prior, current)
+        except LookupError as exc:
+            parser.error(str(exc))
+        except ValueError as exc:
+            parser.error(str(exc))
+
+    result = diff_filings(prior, current, section_ids=sections)
+    _print_diff(result, top=args.top, raw=args.raw)
+    return 0
+
+
+def _run_analyze(argv: Sequence[str]) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     if args.max_audit_attempts < 1:
@@ -89,6 +242,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"\nJSON result written to {args.output}")
 
     return 0 if session.passed else 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments and arguments[0] == "diff":
+        return _run_diff(arguments[1:])
+    return _run_analyze(arguments)
 
 
 if __name__ == "__main__":

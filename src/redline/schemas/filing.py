@@ -32,6 +32,9 @@ class SectionDiff(BaseModel):
     changes: list[ChangeCandidate] = Field(default_factory=list)
     unchanged_count: int = Field(ge=0)
     warning: str | None = None
+    warnings: list[str] = Field(default_factory=list)
+    prior_confidence: float | None = Field(default=None, ge=0, le=1)
+    current_confidence: float | None = Field(default=None, ge=0, le=1)
 
 
 class RiskDiff(BaseModel):
@@ -54,6 +57,8 @@ class FilingSection(BaseModel):
     section_id: str = Field(min_length=1)
     title: str = Field(min_length=1)
     text: str = Field(min_length=1)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    warnings: list[str] = Field(default_factory=list)
 
 
 class FilingRecord(BaseModel):

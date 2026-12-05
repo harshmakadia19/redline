@@ -20,15 +20,10 @@ from ..schemas.filing import (
     RiskDiff,
     SectionDiff,
 )
+from .sec_edgar import SECTION_TITLES
 
 DEFAULT_DIFF_SECTIONS = ("1A", "7")
 SUPPORTED_DIFF_SECTIONS = ("1A", "7", "1C", "7A")
-_SECTION_TITLES = {
-    "1A": "Risk Factors",
-    "7": "Management's Discussion and Analysis",
-    "1C": "Cybersecurity",
-    "7A": "Quantitative and Qualitative Disclosures About Market Risk",
-}
 _NUMBER_RE = re.compile(
     r"(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?"
 )
@@ -124,7 +119,7 @@ def diff_filings(
                         if current_section is not None
                         else prior_section.title
                         if prior_section is not None
-                        else _SECTION_TITLES[section_id]
+                        else SECTION_TITLES[section_id]
                     ),
                     changes=[],
                     unchanged_count=0,
@@ -132,6 +127,22 @@ def diff_filings(
                         f"Section {section_id} is missing from the "
                         f"{' and '.join(missing)} filing."
                     ),
+                    prior_confidence=(
+                        prior_section.confidence
+                        if prior_section is not None
+                        else None
+                    ),
+                    current_confidence=(
+                        current_section.confidence
+                        if current_section is not None
+                        else None
+                    ),
+                    warnings=[
+                        warning
+                        for section in (prior_section, current_section)
+                        if section is not None
+                        for warning in section.warnings
+                    ],
                 )
             )
             continue
@@ -277,9 +288,12 @@ def diff_section(
     ]
     return SectionDiff(
         section_id=prior_id,
-        title=current.title or prior.title or _SECTION_TITLES[prior_id],
+        title=current.title or prior.title or SECTION_TITLES[prior_id],
         changes=changes,
         unchanged_count=unchanged_count,
+        prior_confidence=prior.confidence,
+        current_confidence=current.confidence,
+        warnings=[*prior.warnings, *current.warnings],
     )
 
 

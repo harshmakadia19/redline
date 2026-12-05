@@ -10,7 +10,7 @@ from ..schemas.filing import FilingRecord, FilingSection
 
 _SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
 _ARCHIVES_URL = "https://www.sec.gov/Archives/edgar/data"
-_SECTION_TITLES = {
+SECTION_TITLES = {
     "1": "Business",
     "1A": "Risk Factors",
     "1B": "Unresolved Staff Comments",
@@ -201,7 +201,7 @@ class SecEdgarClient:
         latest_heading: dict[str, re.Match[str]] = {}
         for match in _ITEM_HEADING.finditer(text):
             section_id = match.group("section").upper()
-            if section_id in _SECTION_TITLES:
+            if section_id in SECTION_TITLES:
                 latest_heading[section_id] = match
 
         headings = sorted(latest_heading.values(), key=lambda match: match.start())
@@ -219,7 +219,7 @@ class SecEdgarClient:
             sections.append(
                 FilingSection(
                     section_id=section_id,
-                    title=title or _SECTION_TITLES[section_id],
+                    title=title or SECTION_TITLES[section_id],
                     text=section_text,
                 )
             )

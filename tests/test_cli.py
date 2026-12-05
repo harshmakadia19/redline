@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 
 from redline.agents.auditor_agent import AuditResult
 from redline.config import Settings
 from redline.core.session import AnalysisSession
+from redline.data.filing_cache import FilingCache
 from redline.interfaces import cli
-from redline.schemas import AnalysisMemo
+from redline.schemas import AnalysisMemo, FilingSection
 
 
 def test_cli_prints_summary_and_writes_json(
@@ -85,3 +87,94 @@ def test_cli_requires_sec_user_agent(monkeypatch, capsys) -> None:
 
     assert exc_info.value.code == 2
     assert "SEC_USER_AGENT" in capsys.readouterr().err
+
+
+def test_cli_raw_diff_reads_cache_without_sec_or_gemini_configuration(
+    monkeypatch,
+    settings,
+    filing,
+    temp_dir,
+    capsys,
+) -> None:
+    prior = filing.model_copy(
+        update={
+            "filing_date": date(2025, 3, 1),
+            "accession_number": "0000123456-25-000001",
+        }
+    )
+    current_sections = [
+        FilingSection(
+            section_id=section.section_id,
+            title=section.title,
+            text=(
+                "The company has increased exposure to market risk."
+                if section.section_id == "1A"
+                else section.text
+            ),
+        )
+        for section in filing.sections
+    ]
+    current = filing.model_copy(update={"sections": current_sections})
+    local_settings = Settings.from_env(
+        {"REDLINE_DATA_DIR": str(temp_dir / "redline-data")}
+    )
+    FilingCache(local_settings.data_dir).store_latest_pair("AAPL", prior, current)
+
+    monkeypatch.setattr(
+        cli.Settings,
+        "from_env",
+        classmethod(lambda cls: local_settings),
+    )
+    monkeypatch.setattr(
+        cli,
+        "EdgarToolsFilingProvider",
+        lambda *args, **kwargs: pytest.fail("raw diff must not fetch SEC filings"),
+    )
+
+    status = cli.main(["diff", "AAPL", "--raw", "--section", "1A"])
+
+    output = capsys.readouterr().out
+    assert status == 0
+    assert "Mode: cached deterministic diff" in output
+    assert "prior:   The company is exposed to market risk." in output
+    assert "current: The company has increased exposure to market risk." in output
+
+
+def test_cli_raw_diff_requires_cached_pair(monkeypatch, settings, capsys) -> None:
+    monkeypatch.setattr(
+        cli.Settings,
+        "from_env",
+        classmethod(lambda cls: settings),
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["diff", "AAPL", "--raw"])
+
+    assert exc_info.value.code == 2
+    assert "No cached 10-K pair" in capsys.readouterr().err
+
+
+def test_cli_fresh_diff_requires_sec_identity_before_network_access(
+    monkeypatch,
+    settings,
+    capsys,
+) -> None:
+    settings_without_identity = Settings.from_env(
+        {"REDLINE_DATA_DIR": ".redline/data"}
+    )
+    monkeypatch.setattr(
+        cli.Settings,
+        "from_env",
+        classmethod(lambda cls: settings_without_identity),
+    )
+    monkeypatch.setattr(
+        cli,
+        "EdgarToolsFilingProvider",
+        lambda *args, **kwargs: pytest.fail("missing identity must block SEC access"),
+    )
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["diff", "AAPL"])
+
+    assert exc_info.value.code == 2
+    assert "SEC_IDENTITY_EMAIL" in capsys.readouterr().err

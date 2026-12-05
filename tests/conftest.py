@@ -16,6 +16,7 @@ def settings() -> Settings:
         {
             "GEMINI_API_KEY": "test-api-key",
             "GEMINI_MODEL": "test-model",
+            "SEC_IDENTITY_EMAIL": "test@example.com",
             "SEC_USER_AGENT": "Redline Tests (contact: test@example.com)",
         }
     )
