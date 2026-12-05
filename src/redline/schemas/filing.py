@@ -51,6 +51,47 @@ class RiskDiff(BaseModel):
     sections: list[SectionDiff] = Field(default_factory=list)
 
 
+class ChangeExplanation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    change_id: str = Field(min_length=1)
+    direction: Literal["new", "escalated", "softened", "removed", "reworded"]
+    category: Literal[
+        "regulatory",
+        "supply_chain",
+        "competition",
+        "macro",
+        "cyber",
+        "legal",
+        "financial",
+        "operational",
+        "technology",
+        "other",
+    ]
+    headline: str = Field(min_length=1)
+    what_changed: str = Field(min_length=1)
+    why_it_matters: str = Field(min_length=1)
+    current_quote: str = ""
+    prior_quote: str = ""
+
+
+class DiffAuditIssue(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    change_id: str = Field(min_length=1)
+    check: Literal["quote", "number", "direction", "advisory"]
+    severity: Literal["blocker", "major", "minor"]
+    reason: str = Field(min_length=1)
+    fix_instruction: str = Field(min_length=1)
+
+
+class DiffAuditReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    passed: bool
+    issues: list[DiffAuditIssue] = Field(default_factory=list)
+
+
 class FilingSection(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
