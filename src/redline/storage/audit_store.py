@@ -119,3 +119,45 @@ class AuditStore:
                     )
                     """
                 )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS research_runs (
+                        run_id TEXT PRIMARY KEY,
+                        ticker TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+                        result_json TEXT NOT NULL
+                    )
+                    """
+                )
+
+    # ------------------------------------------------------------------
+    # Full research runs (one row per `analyze`), used by history/export.
+    # ------------------------------------------------------------------
+    def save_run(
+        self, run_id: str, ticker: str, passed: bool, result_json: str
+    ) -> None:
+        with closing(sqlite3.connect(self._db_path)) as connection:
+            with connection:
+                connection.execute(
+                    "INSERT OR REPLACE INTO research_runs "
+                    "(run_id, ticker, created_at, passed, result_json) VALUES (?, ?, ?, ?, ?)",
+                    (run_id, ticker, datetime.now(UTC).isoformat(), int(passed), result_json),
+                )
+
+    def list_runs(self, limit: int = 20) -> list[tuple[str, str, str, bool]]:
+        """(run_id, ticker, created_at, passed), newest first."""
+        with closing(sqlite3.connect(self._db_path)) as connection:
+            rows = connection.execute(
+                "SELECT run_id, ticker, created_at, passed FROM research_runs "
+                "ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [(r[0], r[1], r[2], bool(r[3])) for r in rows]
+
+    def load_run(self, run_id: str) -> str | None:
+        with closing(sqlite3.connect(self._db_path)) as connection:
+            row = connection.execute(
+                "SELECT result_json FROM research_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+        return row[0] if row else None

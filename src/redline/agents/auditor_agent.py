@@ -28,6 +28,7 @@ class AuditResult(BaseModel):
 
 
 class AuditorAgent(GeminiAgent):
+    agent_key = "auditor"
     def audit(
         self,
         memo: AnalysisMemo,

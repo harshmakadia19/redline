@@ -9,7 +9,7 @@ from .filing import (
     SectionDiff,
 )
 from .memo import AnalysisMemo, MemoFinding
-from .quant import FinancialMetric, QuantReport
+from .quant import FinancialMetric, MetricFlag, PeerBenchmark, QuantReport, QuantSnapshot
 
 __all__ = [
     "AnalysisMemo",
@@ -20,6 +20,9 @@ __all__ = [
     "FilingRecord",
     "FilingSection",
     "FinancialMetric",
+    "MetricFlag",
+    "PeerBenchmark",
+    "QuantSnapshot",
     "MemoFinding",
     "QuantReport",
     "RiskDiff",

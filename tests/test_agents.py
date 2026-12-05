@@ -158,9 +158,11 @@ def test_invalid_gemini_json_raises_agent_response_error(settings) -> None:
         agent._generate("prompt", Output)
 
 
-def test_gemini_agent_requires_model_and_api_key() -> None:
-    with pytest.raises(ValueError, match="GEMINI_MODEL"):
-        QuantAgent(Settings.from_env({}), client=FakeClient())
+def test_gemini_agent_defaults_model_and_requires_api_key() -> None:
+    from redline.config import DEFAULT_GEMINI_MODEL
+
+    agent = QuantAgent(Settings.from_env({}), client=FakeClient())
+    assert agent._model == DEFAULT_GEMINI_MODEL
 
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         QuantAgent(Settings.from_env({"GEMINI_MODEL": "test-model"}))

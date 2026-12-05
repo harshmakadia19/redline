@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "redline"
 version = "0.1.0"
-description = "AI-assisted SEC 10-K redlining and compliance analysis"
+description = "Multi-agent equity research and compliance auditor (SEC EDGAR + Gemini)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -15,7 +15,13 @@ dependencies = [
     "python-dotenv>=1.0",
     "requests>=2.31",
     "yfinance>=0.2",
+    "pandas>=2.0",
+    "numpy>=1.26",
+    "rich>=13.0",
 ]
+
+[project.scripts]
+redline = "redline.interfaces.cli:main"
 
 [project.optional-dependencies]
 dev = [

@@ -13,6 +13,7 @@ class _QuantSummary(BaseModel):
 
 
 class QuantAgent(GeminiAgent):
+    agent_key = "quant"
     def summarize(self, report: QuantReport) -> QuantReport:
         metrics = report.model_dump(mode="json", exclude={"summary"})
         response = self._generate(

@@ -120,7 +120,7 @@ def _print_diff(result: RiskDiff, *, top: int, raw: bool) -> None:
     print(
         "Mode: cached deterministic diff"
         if raw
-        else "Mode: SEC-fetched deterministic diff; AI explanations are not enabled yet"
+        else "Mode: SEC-fetched deterministic diff (Gemini explains the top changes when GEMINI_API_KEY is set)"
     )
 
     for section in result.sections:
@@ -209,6 +209,20 @@ def _run_diff(argv: Sequence[str]) -> int:
 
     result = diff_filings(prior, current, section_ids=sections)
     _print_diff(result, top=args.top, raw=args.raw)
+
+    if not args.raw and settings.gemini_api_key:
+        from ..agents.diff_agent import DiffAgent
+
+        print("\nGemini explanations (each checked by the diff verifier):")
+        explanations, report = DiffAgent(settings).explain(result, per_section=args.top)
+        failed = {issue.change_id for issue in report.issues}
+        for explanation in explanations:
+            mark = "UNVERIFIED" if explanation.change_id in failed else "verified"
+            print(
+                f"- [{explanation.direction}/{explanation.category}] {explanation.headline} "
+                f"({mark})\n    {explanation.what_changed}\n    Why it matters: "
+                f"{explanation.why_it_matters}"
+            )
     return 0
 
 
@@ -244,11 +258,41 @@ def _run_analyze(argv: Sequence[str]) -> int:
     return 0 if session.passed else 1
 
 
+_DESK_COMMANDS = {"analyze", "peers", "insider", "compare", "check", "history"}
+
+
+def _run_desk_command(arguments: Sequence[str]) -> int:
+    """One-shot version of an interactive-desk command, e.g. `redline analyze NVDA`."""
+    from .desk import ResearchDesk, run_check
+
+    settings = Settings.from_env()
+    if arguments[0] == "check":
+        return 0 if run_check(settings) else 1
+    desk = ResearchDesk(settings)
+    try:
+        desk.handle(" ".join(a for a in arguments if not a.startswith("--")))
+    except ValueError as exc:
+        print(f"redline: {exc}", file=sys.stderr)
+        return 2
+    if desk.last is not None and "--export" in arguments:
+        desk.handle("export")
+    return 0 if desk.last is None or desk.last.passed else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(argv) if argv is not None else sys.argv[1:]
-    if arguments and arguments[0] == "diff":
+    if not arguments:
+        from .desk import run_desk
+
+        return run_desk()  # interactive research desk
+    if arguments[0] == "diff":
         return _run_diff(arguments[1:])
-    return _run_analyze(arguments)
+    if arguments[0] in _DESK_COMMANDS:
+        return _run_desk_command(arguments)
+    if not arguments[0].strip().isdigit() and not arguments[0].startswith("-"):
+        # A ticker such as NVDA runs the full research pipeline.
+        return _run_desk_command(["analyze", *arguments])
+    return _run_analyze(arguments)  # a CIK runs the original filing-only analysis
 
 
 if __name__ == "__main__":

@@ -12,6 +12,9 @@ from .filing_cache import normalize_ticker, resolve_project_local_path
 from .sec_edgar import SECTION_TITLES
 from .text_diff import SUPPORTED_DIFF_SECTIONS
 
+# Sections the research pipeline reads: Item 1 (Business) plus the diffable ones.
+FETCHABLE_SECTIONS = ("1", *SUPPORTED_DIFF_SECTIONS)
+
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -176,7 +179,7 @@ def _validate_sections(section_ids: Sequence[str]) -> tuple[str, ...]:
         raise ValueError("At least one filing section must be selected")
     if len(set(selected)) != len(selected):
         raise ValueError("Filing section selection cannot contain duplicates")
-    unsupported = set(selected) - set(SUPPORTED_DIFF_SECTIONS)
+    unsupported = set(selected) - set(FETCHABLE_SECTIONS)
     if unsupported:
         raise ValueError(
             "Unsupported filing section(s): " + ", ".join(sorted(unsupported))

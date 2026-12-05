@@ -14,6 +14,7 @@ class _FindingsResponse(BaseModel):
 
 
 class FilingAgent(GeminiAgent):
+    agent_key = "filing"
     def analyze(self, filing: FilingRecord) -> list[MemoFinding]:
         if not filing.sections:
             raise ValueError("Filing must contain sections before analysis")
