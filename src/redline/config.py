@@ -7,6 +7,34 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+DIFF_MATCH_THRESHOLD = 0.60
+DIFF_HEADING_MATCH_BOOST = 0.15
+DIFF_SCORE_WEIGHTS = {
+    "escalation": 25,
+    "topic": 20,
+    "size": 10,
+    "position": 10,
+}
+DIFF_CHANGE_TYPE_WEIGHTS = {
+    "added": 35,
+    "removed": 30,
+    "modified": 35,
+    "moved": 5,
+}
+DIFF_TOPIC_KEYWORDS = (
+    "tariff",
+    "export control",
+    "sanction",
+    "cybersecurity",
+    "litigation",
+    "going concern",
+    "covenant",
+    "impairment",
+    "material weakness",
+    "customer concentration",
+    "ai regulation",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
