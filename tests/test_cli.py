@@ -13,6 +13,37 @@ from redline.interfaces import cli
 from redline.schemas import AnalysisMemo, FilingSection
 
 
+def test_top_level_help_lists_commands_without_starting_workflows(capsys, monkeypatch) -> None:
+    monkeypatch.setattr(
+        cli,
+        "_run_analyze",
+        lambda *_: pytest.fail("help must not start the CIK workflow"),
+    )
+    monkeypatch.setattr(
+        cli,
+        "_run_desk_command",
+        lambda *_: pytest.fail("help must not start the research desk"),
+    )
+
+    assert cli.main(["--help"]) == 0
+    output = capsys.readouterr().out
+    for command in (
+        "redline analyze TICKER",
+        "redline diff TICKER",
+        "redline peers TICKER",
+        "redline insider TICKER",
+        "redline compare TICKER TICKER",
+        "redline check",
+        "ask QUESTION",
+        "audit",
+        "export",
+    ):
+        assert command in output
+
+    assert cli.main(["help"]) == 0
+    assert "One-shot commands:" in capsys.readouterr().out
+
+
 def test_cli_prints_summary_and_writes_json(
     monkeypatch,
     settings,

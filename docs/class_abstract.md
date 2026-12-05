@@ -2,11 +2,15 @@
 
 **Intro to Artificial Intelligence, Final Project (UNC Charlotte)**
 
-## Abstract (submission version, 249 words)
+## Abstract
 
-Large language models are increasingly used to research public companies, yet they fail in exactly the ways finance cannot tolerate: they miscalculate ratios, state "facts" that appear in no source document, and drift into personalized buy or sell advice. Institutional research platforms that avoid these problems cost $10,000 or more per seat each year, so students and retail investors are left reading 10-K filings by hand or trusting an unreliable chatbot. The same reliability gap is a major reason financial firms hesitate to put AI into real workflows, where every figure needs an audit trail.
+Financial research is a useful test of generative AI because plausible mistakes can be hard to catch. A model may miscalculate a ratio, misattribute a statement to a filing, or drift into investment advice. Redline is a classroom project that explores how software can reduce these risks while using AI for reading and explanation.
 
-Redline addresses this with a hybrid architecture that separates deterministic computation from language-model reasoning. A Python data layer pulls official SEC EDGAR filings through edgartools: five years of XBRL financial statements, the two latest 10-K reports, Form 4 insider trades, and 8-K events. Plain Python computes every ratio, growth rate and risk statistic. Four specialized Google Gemini agents then work only on those verified facts. A Quant Agent explains the metrics, a Filing Agent extracts evidence-cited findings and explains a year-over-year redline of the risk factors, a Lead Analyst writes a balanced eight-section memo, and an adversarial Compliance Auditor reviews it. A software check rejects any figure in the memo that does not match a verified number and blocks investment advice, so a rejected draft is revised up to two times. Every run is stored in a SQLite audit database and can be exported as a Markdown memo with a machine-readable JSON audit trail.
+The application retrieves SEC 10-K filings and XBRL financial facts, plus market history, Form 4 activity, and recent 8-K events. Deterministic Python code calculates financial and market metrics before agents write about them. Gemini agents explain metrics, identify cited filing evidence, describe year-over-year risk-disclosure changes, and draft a balanced research memo. Optional agents summarize post-filing news and answer questions about the current analysis.
+
+Two review layers help ground the output. The Diff Verifier checks IDs, source quotes, numbers, direction, and advisory wording in filing-change explanations. The memo auditor combines Gemini review with NumberGuard, which flags unsupported financial figures and advice. If an audit fails, the analyst revises the draft within a configured limit. Runs and audit attempts are stored in SQLite and can be exported as Markdown and JSON.
+
+The project demonstrates multi-agent orchestration, structured output, retrieval, and an adversarial revision loop while keeping calculations in ordinary code. Its offline tests use simulated service responses. Redline is an educational prototype, not investment, legal, or accounting advice; its results require human review.
 
 ---
 

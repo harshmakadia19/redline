@@ -41,6 +41,51 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _build_main_help_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="redline",
+        usage="redline [COMMAND] [ARGS]",
+        description=(
+            "Run `redline` with no arguments to start the interactive research desk. "
+            "This help page does not make network or API requests."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+One-shot commands:
+  redline analyze TICKER [PEER ...] [--export]
+      Run the full audited research workflow.
+  redline diff TICKER [--section ITEM] [--raw] [--top N]
+      Compare two 10-K filings; --raw reads the local cache only.
+  redline peers TICKER [PEER ...]
+      Calculate and compare peer metrics.
+  redline insider TICKER
+      Review recent Form 4 trades and 8-K filings.
+  redline compare TICKER TICKER
+      Compare verified financial metrics.
+  redline check
+      Test Gemini, SEC, Yahoo Finance, and SQLite connectivity.
+  redline history
+      List saved research runs.
+  redline CIK [--max-audit-attempts N] [--output FILE]
+      Run the legacy filing-only workflow for an SEC CIK.
+
+Interactive-only commands (start with `redline`, then type `help`):
+  ask QUESTION   audit   export   history   help   quit
+
+Examples:
+  redline diff NVDA
+  redline diff AAPL --section 1A --section 7A
+  redline analyze NVDA AMD INTC --export
+""",
+    )
+    return parser
+
+
+def _show_main_help() -> int:
+    _build_main_help_parser().print_help()
+    return 0
+
+
 def _build_diff_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="redline diff",
@@ -281,6 +326,8 @@ def _run_desk_command(arguments: Sequence[str]) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(argv) if argv is not None else sys.argv[1:]
+    if arguments in (["--help"], ["-h"], ["help"]):
+        return _show_main_help()
     if not arguments:
         from .desk import run_desk
 
